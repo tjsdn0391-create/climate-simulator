@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>우리 동네 은평구, 10년 후 8월은? — 기온 시뮬레이터</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  :root{
+    --bg: #0A1626;
+    --panel: #0F2036;
+    --panel-2: #122642;
+    --line: #1E3550;
+    --text: #EAF2F5;
+    --muted: #7E97AC;
+    --co2: #F0873C;
+    --ice: #4FC3D9;
+    --danger: #E75B4B;
+    --safe: #4FD68C;
+    --data: #C79EF0;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background: radial-gradient(120% 140% at 15% -10%, #12294A 0%, var(--bg) 55%);
+    color: var(--text);
+    font-family: 'Pretendard', -apple-system, sans-serif;
+    min-height:100vh;
+    padding: 28px 20px 60px;
+  }
+  .mono{ font-family: 'JetBrains Mono', 'SFMono-Regular', Menlo, monospace; }
+  .wrap{ max-width: 1180px; margin: 0 auto; }
+
+  header{ display:flex; flex-direction:column; gap:6px; margin-bottom: 22px; }
+  .eyebrow{ font-size: 12px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--data); font-weight:700; }
+  h1{ font-size: clamp(22px, 3.6vw, 32px); margin: 0; font-weight: 800; letter-spacing: -0.01em; }
+  .sub{ color: var(--muted); font-size: 14px; max-width: 700px; line-height:1.6; }
+  .source{ font-size:12px; color:var(--muted); margin-top:2px; }
+  .source b{ color: var(--ice); }
+
+  .presets{ display:flex; gap:8px; flex-wrap:wrap; margin-top: 14px; }
+  .preset-btn{
+    background: var(--panel-2); border: 1px solid var(--line); color: var(--text);
+    padding: 8px 14px; border-radius: 999px; font-size: 12.5px; font-weight: 600;
+    cursor:pointer; transition: all .15s ease; text-align:left;
+  }
+  .preset-btn:hover{ border-color: var(--ice); color: var(--ice); }
+  .preset-btn.active{ background: var(--ice); color: #06222E; border-color: var(--ice); }
+
+  /* historical strip */
+  .hist-card{ margin-top:20px; }
+  .hist-grid{
+    display:grid; grid-template-columns: repeat(5, 1fr); gap:8px; margin-top: 14px;
+  }
+  @media (max-width:700px){ .hist-grid{ grid-template-columns: repeat(3,1fr); } }
+  .hist-cell{
+    background: var(--panel-2); border:1px solid var(--line); border-radius:10px;
+    padding: 10px 8px; text-align:center;
+  }
+  .hist-cell .yr{ font-size:11px; color:var(--muted); font-weight:700; }
+  .hist-cell .t{ font-size:18px; font-weight:800; margin-top:4px; color: var(--data); }
+  .hist-cell .hd{ font-size:10.5px; color:var(--danger); margin-top:2px; }
+  .hist-cell.partial{ border-color: var(--co2); }
+  .hist-cell.partial .yr::after{ content:" (18일까지)"; color:var(--co2); }
+
+  .grid{ display:grid; grid-template-columns: 320px 1fr; gap: 20px; margin-top: 22px; }
+  @media (max-width: 880px){ .grid{ grid-template-columns: 1fr; } }
+
+  .card{ background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 22px; }
+  .card h2{ font-size: 13px; text-transform: uppercase; letter-spacing: 0.1em; color: var(--muted); margin: 0 0 6px 0; font-weight: 700; }
+  .card .h2-desc{ font-size:12px; color:var(--muted); margin-bottom:16px; line-height:1.5; }
+
+  .lever{ margin-bottom: 24px; }
+  .lever:last-child{ margin-bottom: 4px; }
+  .lever-top{ display:flex; justify-content:space-between; align-items:baseline; margin-bottom: 8px; }
+  .lever-label{ font-size: 13.5px; font-weight: 600; }
+  .lever-value{ font-size: 14px; font-weight: 700; color: var(--data); }
+  .lever-desc{ font-size: 11.5px; color: var(--muted); margin-top: 6px; line-height:1.5; }
+
+  input[type=range]{ -webkit-appearance:none; appearance:none; width:100%; height: 5px; border-radius: 3px; background: var(--line); outline:none; }
+  input[type=range]::-webkit-slider-thumb{ -webkit-appearance:none; width: 18px; height:18px; border-radius:50%; background: var(--data); border: 3px solid var(--bg); cursor:pointer; box-shadow: 0 0 0 1px var(--data); }
+  input[type=range]::-moz-range-thumb{ width: 18px; height:18px; border-radius:50%; background: var(--data); border: 3px solid var(--bg); cursor:pointer; }
+
+  .readouts{ display:grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-bottom: 20px; }
+  @media (max-width:600px){ .readouts{ grid-template-columns: 1fr; } }
+  .stat{ background: var(--panel-2); border: 1px solid var(--line); border-radius: 14px; padding: 16px 18px; }
+  .stat .label{ font-size:11.5px; color: var(--muted); font-weight:600; }
+  .stat .value{ font-size: 28px; font-weight: 800; margin-top: 6px; display:flex; align-items:baseline; gap:6px; }
+  .stat .unit{ font-size:13px; color: var(--muted); font-weight:600; }
+  .stat .delta{ font-size: 11.5px; margin-top: 4px; font-weight:600; }
+  .delta.up{ color: var(--danger); } .delta.down{ color: var(--safe); }
+
+  canvas#chart{ max-height: 280px; }
+
+  .verdict{ margin-top: 18px; padding: 16px 18px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel-2); font-size: 13.5px; line-height: 1.65; }
+  .verdict b{ color: var(--co2); }
+  .verdict .tag{ display:inline-block; font-size:11px; font-weight:700; padding:2px 8px; border-radius:999px; margin-bottom:8px; }
+  .tag.warn{ background: rgba(231,91,75,0.15); color: var(--danger); }
+  .tag.ok{ background: rgba(79,214,140,0.15); color: var(--safe); }
+  .tag.mid{ background: rgba(240,135,60,0.15); color: var(--co2); }
+
+  footer{ margin-top: 24px; color: var(--muted); font-size: 11.5px; line-height: 1.7; max-width: 800px; }
+  footer b{ color:var(--text); }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div class="eyebrow">Local Climate Projection · 서울 은평구 · 8월</div>
+    <h1>우리 동네(은평구), 10년 후 8월은 얼마나 더울까?</h1>
+    <p class="sub">2022~2026년 은평구 8월 실측 기상자료를 바탕으로 회귀직선(추세선)을 구하고,
+    정책·도시화 변수를 조절해 2036년 8월 평균기온을 예측해봅니다.</p>
+    <p class="source">자료 출처: <b>업로드된 은평구 8월 일별 기상 관측표 5개년(2022–2026)</b> · 2026년은 8월 18일까지의 부분월 자료</p>
+    <div class="presets">
+      <button class="preset-btn active" data-preset="raw">📈 관측 추세 그대로 연장 (주의: 표본 적음)</button>
+      <button class="preset-btn" data-preset="moderate">🌤️ 기상청 장기추세 수준으로 보정</button>
+      <button class="preset-btn" data-preset="worst">🔥 온난화+열섬 가속 시나리오</button>
+    </div>
+  </header>
+
+  <div class="card hist-card">
+    <h2>관측된 8월 평균기온 (실측)</h2>
+    <div class="hist-grid" id="hist-grid"></div>
+  </div>
+
+  <div class="grid">
+    <div class="card">
+      <h2>변수 조절</h2>
+      <div class="h2-desc">2022–2025년 4개년 자료로 구한 회귀직선의 기울기는 연 <b class="mono" style="color:var(--data)">+0.96℃</b>입니다.
+      단, 4년치 자료는 표본이 매우 적어 우연한 변동(2024년 폭염 등)의 영향을 크게 받을 수 있어요.</div>
+
+      <div class="lever">
+        <div class="lever-top">
+          <span class="lever-label">관측 추세 반영 비율</span>
+          <span class="lever-value mono" id="v-reflect">100%</span>
+        </div>
+        <input type="range" id="s-reflect" min="0" max="200" step="5" value="100">
+        <div class="lever-desc">100% = 최근 4년간 관측된 기울기(+0.96℃/년)를 그대로 연장. 낮출수록 "표본이 적어 과장됐을 것"이라는 가정을 반영해요.</div>
+      </div>
+
+      <div class="lever">
+        <div class="lever-top">
+          <span class="lever-label">전지구 온실가스 정책 효과</span>
+          <span class="lever-value mono" id="v-policy">0%</span>
+        </div>
+        <input type="range" id="s-policy" min="-100" max="100" step="5" value="0">
+        <div class="lever-desc">음수는 감축 정책으로 상승 속도를 늦추는 것, 양수는 배출 지속/증가로 가속되는 것을 의미해요.</div>
+      </div>
+
+      <div class="lever">
+        <div class="lever-top">
+          <span class="lever-label">도시열섬 강화 (개발·녹지 감소)</span>
+          <span class="lever-value mono" id="v-heat">20%</span>
+        </div>
+        <input type="range" id="s-heat" min="0" max="100" step="5" value="20">
+        <div class="lever-desc">은평구 내 아스팔트·건물 증가로 인한 열섬효과분이에요. 전지구 평균 상승과 별개로 지역 기온을 추가로 밀어올립니다.</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>2036년 8월 예측 결과</h2>
+
+      <div class="readouts">
+        <div class="stat">
+          <div class="label">8월 평균기온</div>
+          <div class="value"><span id="r-temp" class="mono">29.1</span><span class="unit">°C</span></div>
+          <div class="delta" id="r-temp-delta"></div>
+        </div>
+        <div class="stat">
+          <div class="label">연간 상승 속도</div>
+          <div class="value"><span id="r-slope" class="mono">0.96</span><span class="unit">°C/년</span></div>
+          <div class="delta" id="r-slope-delta"></div>
+        </div>
+        <div class="stat">
+          <div class="label">예상 폭염일수 (최고 33℃↑)</div>
+          <div class="value"><span id="r-heat" class="mono">17</span><span class="unit">일/31일</span></div>
+          <div class="delta" id="r-heat-delta"></div>
+        </div>
+      </div>
+
+      <canvas id="chart"></canvas>
+
+      <div class="verdict" id="verdict"></div>
+    </div>
+  </div>
+
+  <footer>
+    ※ <b>통계적 한계</b>: 이 시뮬레이터의 기본 추세선은 은평구 8월 자료 단 4개 완전연도(2022–2025)로 구한 회귀직선이며,
+    2024년처럼 유독 더웠던 한 해가 기울기를 크게 끌어올렸을 가능성이 있습니다. 표본이 4~5개뿐이므로 이 추세를 그대로
+    10년 연장하는 것은 통계적으로 신뢰도가 낮습니다. 실제 기상청 장기 관측(30년 평년값) 기준 한반도 여름철 평균기온
+    상승률은 대략 연 0.04~0.05℃ 수준으로 훨씬 완만합니다. 보다 신뢰도 높은 지역 추세를 구하려면 기상자료개방포털
+    (data.kma.go.kr)에서 은평구(또는 인근 종관관측소)의 10~30년치 8월 자료를 추가로 확보해 회귀분석하는 것을 권장합니다.
+    폭염일수 추정치는 평균기온 1℃ 상승당 폭염일수 8일 증가라는 단순 가정에 기반한 참고용 수치입니다.
+  </footer>
+</div>
+
+<script>
+// ---- observed data (extracted from uploaded records) ----
+const HIST = [
+  { year: 2022, temp: 25.74, heatDays: 0,  n: 31, partial:false },
+  { year: 2023, temp: 27.19, heatDays: 11, n: 31, partial:false },
+  { year: 2024, temp: 29.34, heatDays: 21, n: 31, partial:false },
+  { year: 2025, temp: 28.23, heatDays: 9,  n: 30, partial:false },
+  { year: 2026, temp: 29.06, heatDays: 17, n: 18, partial:true }, // heatDays normalized to /31
+];
+
+// regression on 4 complete years (2022-2025)
+const BASE_SLOPE = 0.962; // °C / year
+const T2026 = 29.06; // observed partial-month anchor for 2026
+
+const presets = {
+  raw:      { reflect: 100, policy: 0,   heat: 20 },
+  moderate: { reflect: 15,  policy: -30, heat: 10 },
+  worst:    { reflect: 150, policy: 40,  heat: 60 },
+};
+
+function renderHistGrid(){
+  const grid = document.getElementById('hist-grid');
+  grid.innerHTML = HIST.map(h => `
+    <div class="hist-cell ${h.partial?'partial':''}">
+      <div class="yr">${h.year}년</div>
+      <div class="t">${h.temp.toFixed(2)}°C</div>
+      <div class="hd">폭염 ${h.heatDays}일${h.partial?'(추정)':''}</div>
+    </div>
+  `).join('');
+}
+
+const sReflect = document.getElementById('s-reflect');
+const sPolicy = document.getElementById('s-policy');
+const sHeat = document.getElementById('s-heat');
+
+let chart;
+
+function computeSlopeEff(reflect, policy, heat){
+  return BASE_SLOPE * (reflect/100) * (1 + policy/100) + (heat/100)*0.05;
+}
+
+function verdict(slopeEff, finalTemp){
+  if (slopeEff > 0.3){
+    return `<span class="tag warn">과도한 추세 연장 경고</span><br>
+    연 <b>${slopeEff.toFixed(2)}℃</b> 속도가 10년간 지속된다는 가정은 물리적으로 매우 이례적입니다.
+    2024년 같은 유난히 더운 해가 짧은 표본(4년)의 기울기를 과장시켰을 가능성이 큽니다.
+    "관측 추세 반영 비율"을 낮추거나 더 긴 기간의 자료로 검증해보세요.`;
+  } else if (slopeEff > 0.1){
+    return `<span class="tag mid">기상청 평년 추세보다 빠름</span><br>
+    연 <b>${slopeEff.toFixed(2)}℃</b>는 기상청이 발표하는 최근 30년 여름철 장기 추세(약 0.04~0.05℃/년)보다
+    빠른 속도입니다. 도시열섬 등 지역 요인이 전지구 평균보다 더 크게 작용하고 있을 수 있어요.`;
+  } else {
+    return `<span class="tag ok">장기 관측 추세와 유사한 범위</span><br>
+    연 <b>${slopeEff.toFixed(2)}℃</b>는 기상청의 장기 여름철 온난화 추세와 비슷한 수준으로, 비교적 현실적인 시나리오입니다.`;
+  }
+}
+
+function render(){
+  const reflect = parseFloat(sReflect.value);
+  const policy = parseFloat(sPolicy.value);
+  const heat = parseFloat(sHeat.value);
+
+  document.getElementById('v-reflect').textContent = reflect + '%';
+  document.getElementById('v-policy').textContent = (policy>0?'+':'') + policy + '%';
+  document.getElementById('v-heat').textContent = heat + '%';
+
+  const slopeEff = computeSlopeEff(reflect, policy, heat);
+  const finalTemp = T2026 + slopeEff*10;
+  const finalHeatDays = Math.max(0, Math.min(31, Math.round(17 + (finalTemp - T2026)*8)));
+
+  document.getElementById('r-temp').textContent = finalTemp.toFixed(1);
+  document.getElementById('r-slope').textContent = slopeEff.toFixed(2);
+  document.getElementById('r-heat').textContent = finalHeatDays;
+
+  const tempDelta = finalTemp - T2026;
+  const dTemp = document.getElementById('r-temp-delta');
+  dTemp.textContent = (tempDelta>=0?'▲ ':'▼ ') + Math.abs(tempDelta).toFixed(1) + '°C (2026 대비)';
+  dTemp.className = 'delta ' + (tempDelta>=0 ? 'up':'down');
+
+  const dSlope = document.getElementById('r-slope-delta');
+  dSlope.textContent = '기상청 평년치: 약 0.04~0.05°C/년';
+  dSlope.className = 'delta';
+
+  const dHeat = document.getElementById('r-heat-delta');
+  dHeat.textContent = '2026년 추정 17일 대비';
+  dHeat.className = 'delta up';
+
+  document.getElementById('verdict').innerHTML = verdict(slopeEff, finalTemp);
+
+  // chart: historical points 2022-2026 + projection 2027-2036
+  const histLabels = HIST.map(h=>h.year);
+  const histTemps = HIST.map(h=>+h.temp.toFixed(2));
+  const projLabels = [];
+  const projTemps = [];
+  for(let y=2026;y<=2036;y++){
+    projLabels.push(y);
+    projTemps.push(+(T2026 + slopeEff*(y-2026)).toFixed(2));
+  }
+  const allLabels = [...histLabels, ...projLabels.slice(1)];
+  const histSeries = allLabels.map(y => {
+    const h = HIST.find(x=>x.year===y);
+    return h ? h.temp : null;
+  });
+  const projSeries = allLabels.map(y => {
+    if (y < 2026) return null;
+    return +(T2026 + slopeEff*(y-2026)).toFixed(2);
+  });
+
+  if(chart){
+    chart.data.labels = allLabels;
+    chart.data.datasets[0].data = histSeries;
+    chart.data.datasets[1].data = projSeries;
+    chart.update();
+  } else {
+    const ctx = document.getElementById('chart').getContext('2d');
+    chart = new Chart(ctx, {
+      type: 'line',
+      data: {
+        labels: allLabels,
+        datasets: [
+          {
+            label: '관측된 8월 평균기온 (°C)',
+            data: histSeries,
+            borderColor: '#C79EF0',
+            backgroundColor: 'rgba(199,158,240,0.08)',
+            pointRadius: 5,
+            pointBackgroundColor: '#C79EF0',
+            tension: 0,
+            spanGaps: false,
+          },
+          {
+            label: '정책 조정 반영 예측 (°C)',
+            data: projSeries,
+            borderColor: '#E75B4B',
+            backgroundColor: 'rgba(231,91,75,0.08)',
+            borderDash: [6,4],
+            pointRadius: 3,
+            tension: 0.15,
+            fill: true,
+          }
+        ]
+      },
+      options: {
+        responsive: true,
+        interaction: { mode:'index', intersect:false },
+        plugins: {
+          legend: { labels: { color: '#EAF2F5', font:{ family:'Pretendard', size:12 } } },
+          tooltip: { titleFont:{family:'Pretendard'}, bodyFont:{family:'Pretendard'} }
+        },
+        scales: {
+          x: { ticks:{ color:'#7E97AC' }, grid:{ color:'#1E3550' } },
+          y: { ticks:{ color:'#7E97AC' }, grid:{ color:'#1E3550' }, title:{ display:true, text:'°C', color:'#7E97AC' } }
+        }
+      }
+    });
+  }
+}
+
+[sReflect, sPolicy, sHeat].forEach(el => el.addEventListener('input', () => {
+  document.querySelectorAll('.preset-btn').forEach(b=>b.classList.remove('active'));
+  render();
+}));
+
+document.querySelectorAll('.preset-btn').forEach(btn=>{
+  btn.addEventListener('click', ()=>{
+    document.querySelectorAll('.preset-btn').forEach(b=>b.classList.remove('active'));
+    btn.classList.add('active');
+    const p = presets[btn.dataset.preset];
+    sReflect.value = p.reflect; sPolicy.value = p.policy; sHeat.value = p.heat;
+    render();
+  });
+});
+
+renderHistGrid();
+render();
+</script>
+</body>
+</html>
